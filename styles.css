@@ -488,6 +488,24 @@ select option {
   border-color: rgba(255, 255, 255, 0.3);
 }
 
+.btn-secondary-action.manual-event-button {
+  min-height: 48px;
+  margin-top: 20px;
+  border-color: #847ab8;
+  background: #302578;
+  color: var(--cyan);
+}
+
+.manual-event-button:is(:hover, [aria-expanded="true"]) {
+  border-color: #847ab8;
+  background: #3a2e87;
+}
+
+.manual-event-button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
 .text-button {
   display: block;
   width: fit-content;
