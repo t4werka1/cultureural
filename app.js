@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id);
 const state={token:null,selected:null,editing:null,manual:false,manualAt:null,manualDate:'',tickets:[],venues:[],favorites:[],link:'',filter:'all'};
-const hostedOnPages=location.hostname.endsWith('.github.io');let apiBase='',previewRequest,connectionReady,authorizing,launchData;
+const hostedOnPages=location.hostname.endsWith('.github.io');
+const apiBase=hostedOnPages?'https://213-109-106-175.fatmetal.net':
+  (location.protocol==='http:'||location.protocol==='https:'?location.origin:'');
+let previewRequest,authorizing,launchData;
 let venueBusy=false;
 const normalizeText=value=>String(value||'').toLowerCase().replaceAll('ё','е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const when=value=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Yekaterinburg',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(value);
@@ -10,7 +13,6 @@ const localTicketsKey='cultureural_tickets_v1';
 const localFavsKey='cultureural_favorites_v1';
 const localVenuesKey='cultureural_venues_v1';
 const localTokenKey='cultureural_token_v1';
-const localApiKey='cultureural_api_base_v1';
 function readCache(key){
   try{return localStorage.getItem(key);}catch{return null;}
 }
@@ -68,10 +70,8 @@ async function api(path,body,method,isRetry=false){
   const m=(method||(body===undefined?'GET':'POST')).toUpperCase();
   const route=new URL(path,'http://mini.local');
   const canReadPreview=route.pathname==='/search'||(route.pathname==='/venues'&&m==='GET')||(route.pathname==='/my-events'&&m==='GET');
-  const canRetry=m==='GET'||route.pathname==='/search'||route.pathname==='/auth';
   const unavailable=()=>new Error('Сервис временно недоступен. Попробуйте позже.');
   if(!canReadPreview&&path!=='/auth'&&authorizing)await authorizing;
-  if(connectionReady)await connectionReady;
   if(!apiBase){
     if(canReadPreview)return publicPreview(route,body);
     throw unavailable();
@@ -80,7 +80,6 @@ async function api(path,body,method,isRetry=false){
   try{
     response=await fetchWithTimeout(apiBase+'/mini/v1'+path,{method:m,headers:{'Content-Type':'application/json','bypass-tunnel-reminder':'true','ngrok-skip-browser-warning':'true',...(state.token?{Authorization:'Bearer '+state.token}:{})},body:body===undefined?undefined:JSON.stringify(body)},10000);
   }catch{
-    if(!isRetry&&canRetry&&await refreshApiBase())return api(path,body,method,true);
     if(canReadPreview)return publicPreview(route,body);
     throw unavailable();
   }
@@ -96,7 +95,6 @@ async function api(path,body,method,isRetry=false){
     }
   }
   if(response.status>=500){
-    if(!isRetry&&canRetry&&await refreshApiBase())return api(path,body,method,true);
     if(canReadPreview)return publicPreview(route,body);
     throw unavailable();
   }
@@ -570,49 +568,13 @@ function getInitData(){
   }catch{}
   return null;
 }
-function httpsOrigin(value){
-  try{
-    const url=new URL(value);
-    return url.protocol==='https:'&&!url.username&&!url.password?url.origin:'';
-  }catch{return '';}
-}
-let refreshingApiBase;
-function refreshApiBase(){
-  if(!hostedOnPages)return Promise.resolve(false);
-  refreshingApiBase??=(async()=>{
-    try{
-      const response=await fetchWithTimeout('./connection.json?t='+Date.now(),{cache:'no-store'},6000);
-      if(!response.ok)return false;
-      const config=await response.json();
-      const next=httpsOrigin(config.apiBase);
-      if(!next||next===apiBase)return false;
-      apiBase=next;
-      writeCache(localApiKey,apiBase);
-      return true;
-    }catch{return false;}
-  })().finally(()=>{refreshingApiBase=null;});
-  return refreshingApiBase;
-}
 function start(){
-  if(hostedOnPages){
-    const cachedApi=httpsOrigin(readCache(localApiKey));
-    if(cachedApi&&!cachedApi.includes('trycloudflare.com')&&!cachedApi.includes('ngrok')&&!cachedApi.includes('loca.lt')){
-      apiBase=cachedApi;
-    }else{
-      apiBase='https://213-109-106-175.fatmetal.net';
-      writeCache(localApiKey,apiBase);
-    }
-    connectionReady=refreshApiBase().finally(()=>{connectionReady=null;});
-  }else if(location.protocol==='http:'||location.protocol==='https:'){
-    apiBase=location.origin;
-  }
   async function connectToMax(){
     const initData=getInitData();
     if(!initData||initData===launchData)return;
     launchData=initData;
     authorizing=(async()=>{
       try{
-        if(connectionReady)await connectionReady;
         const session=await api('/auth',{initData});
         if(session?.token){
           state.token=session.token;
