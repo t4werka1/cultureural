@@ -304,10 +304,7 @@ function renderTickets(){
       const remove=element('button','Убрать','ticket-action-btn danger');
       remove.type='button';
       remove.addEventListener('click',()=>action(remove,async()=>{
-        if(state.token){
-          try{await api('/tickets/'+ticket.id,undefined,'DELETE');}
-          catch(err){console.warn('Server ticket delete failed:', err.message);}
-        }
+        if(state.token) await api('/tickets/'+ticket.id,undefined,'DELETE');
         state.tickets=state.tickets.filter(t=>t.id!==ticket.id);
         let tickets=readList(localTicketsKey).filter(t=>t.id!==ticket.id);
         writeCache(localTicketsKey,JSON.stringify(tickets));
